@@ -48,20 +48,23 @@ jobs:
       - name: Opening it replaces an old version that's still running
         run: |
           V=$(node -p 'require("./package.json").version')
-          now() { curl -sN -m 2 "http://localhost:4848/events?role=overlay" | grep -o '"version":"[0-9.]*"' | head -1; }
+          ask() { curl -sN -m 1 "http://localhost:4848/events?role=$1" | grep -o '"version":"[0-9.]*"' | head -1 | cut -d'"' -f4; }
+          # (1.6.0 and before only tell the host page their version)
+          is() { local v; v=$(ask overlay); [ -n "$v" ] || v=$(ask host); echo "$2: ${v:-nothing}"; [ "$v" = "$1" ]; }
           # the real 1.6.0 app, opened like a person would
           curl -fsSL -o "$RUNNER_TEMP/old.zip" https://github.com/evergreensoftwareltd/LIVE-Quiz-Updates/releases/download/v1.6.0/LIVE.Quiz.for.Mac.zip
           ditto -xk "$RUNNER_TEMP/old.zip" "$RUNNER_TEMP/old"
           open "$RUNNER_TEMP/old/LIVE Quiz/LIVE Quiz.app"
           for i in $(seq 1 40); do curl -fsS http://localhost:4848/ > /dev/null 2>&1 && break; sleep 0.5; done
-          echo "old app: $(now)"; [ "$(now)" = '"version":"1.6.0"' ]
+          is 1.6.0 "old app"
           open "dist/LIVE Quiz.app"; sleep 10
-          echo "after opening the new app: $(now)"; [ "$(now)" = "\"version\":\"$V\"" ]
+          is "$V" "after opening the new app"
           curl -fsS -X POST -d '{}' http://localhost:4848/api/quit; sleep 3
           # a copy with no Quit, like everything before 1.6.0
           node scripts/old-copy.mjs & OLD=$!
-          sleep 2; open "dist/LIVE Quiz.app"; sleep 12
-          echo "after opening it over a copy that won't quit: $(now)"; [ "$(now)" = "\"version\":\"$V\"" ]
+          sleep 2; is 1.5.0 "stand-in old copy"
+          open "dist/LIVE Quiz.app"; sleep 12
+          is "$V" "after opening it over a copy that won't quit"
           if kill -0 $OLD 2>/dev/null; then echo "The old copy is still running"; exit 1; fi
           curl -fsS -X POST -d '{}' http://localhost:4848/api/quit
       - uses: actions/upload-artifact@v4
