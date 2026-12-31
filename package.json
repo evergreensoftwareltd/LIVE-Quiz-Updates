@@ -1,0 +1,20 @@
+{
+  "name": "live-quiz",
+  "private": true,
+  "version": "1.8.1",
+  "description": "LIVE Quiz: a quiz for TikTok LIVE that reads the chat, scores answers automatically and shows the quiz on stream.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "tiktok-live-connector": "2.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6"
+  }
+}

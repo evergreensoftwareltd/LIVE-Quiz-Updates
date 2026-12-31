@@ -1,0 +1,84 @@
+# Runs in the public repo, where builds are free: see scripts/build-public.mjs.
+name: Build
+on:
+  push:
+    branches: [source]
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: node scripts/build-mac.mjs
+      # Smoke test: the app starts, serves both pages, and quits.
+      - name: Smoke test
+        run: |
+          export QUIZ_NO_BROWSER=1 QUIZ_PORT=4870
+          "dist/LIVE Quiz.app/Contents/MacOS/live-quiz" > app.log 2>&1 &
+          sleep 4
+          curl -fsS http://localhost:4870/ | grep -q "LIVE Quiz"
+          curl -fsS http://localhost:4870/overlay | grep -q "overlay"
+          curl -fsS http://localhost:4870/host-games.js | grep -q "Catchphrase"
+          curl -fsS http://localhost:4870/overlay-games.js | grep -q "Catchphrase"
+          for g in catchphrase survey quiz; do curl -fsS -X POST -d "{\"game\":\"$g\"}" http://localhost:4870/api/game; done
+          curl -fsS -X POST -H 'Content-Type: application/json' -d '{}' http://localhost:4870/api/quit
+          sleep 2; cat app.log
+          if curl -fsS http://localhost:4870/ > /dev/null 2>&1; then echo "Quit didn't close it"; exit 1; fi
+      # Opened like a person would, then the host page is closed: the app must stop by itself.
+      - name: Closing the host page closes the app
+        run: |
+          open "dist/LIVE Quiz.app"
+          for i in $(seq 1 20); do curl -fsS http://localhost:4848/ > /dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://localhost:4848/ | grep -q "LIVE Quiz"
+          pkill -x Safari || true; pkill -x "Google Chrome" || true
+          (curl -sN "http://localhost:4848/events?role=host" > /dev/null & H=$!; sleep 2; curl -fsS -X POST -d '{}' http://localhost:4848/api/bye; kill $H)
+          sleep 9
+          if pgrep -f "LIVE Quiz.app/Contents/MacOS/live-quiz"; then echo "Still running after the page closed"; exit 1; fi
+          open "dist/LIVE Quiz.app"; sleep 5
+          curl -fsS http://localhost:4848/ | grep -q "LIVE Quiz"   # and it opens again
+          curl -fsS -X POST -d '{}' http://localhost:4848/api/quit
+      # An old version may still be running, out of sight: a new one must close it and take over.
+      - name: Opening it replaces an old version that's still running
+        run: |
+          V=$(node -p 'require("./package.json").version')
+          now() { curl -sN -m 2 "http://localhost:4848/events?role=overlay" | grep -o '"version":"[0-9.]*"' | head -1; }
+          # the real 1.6.0 app, opened like a person would
+          curl -fsSL -o "$RUNNER_TEMP/old.zip" https://github.com/evergreensoftwareltd/LIVE-Quiz-Updates/releases/download/v1.6.0/LIVE.Quiz.for.Mac.zip
+          ditto -xk "$RUNNER_TEMP/old.zip" "$RUNNER_TEMP/old"
+          open "$RUNNER_TEMP/old/LIVE Quiz/LIVE Quiz.app"
+          for i in $(seq 1 40); do curl -fsS http://localhost:4848/ > /dev/null 2>&1 && break; sleep 0.5; done
+          echo "old app: $(now)"; [ "$(now)" = '"version":"1.6.0"' ]
+          open "dist/LIVE Quiz.app"; sleep 10
+          echo "after opening the new app: $(now)"; [ "$(now)" = "\"version\":\"$V\"" ]
+          curl -fsS -X POST -d '{}' http://localhost:4848/api/quit; sleep 3
+          # a copy with no Quit, like everything before 1.6.0
+          node scripts/old-copy.mjs & OLD=$!
+          sleep 2; open "dist/LIVE Quiz.app"; sleep 12
+          echo "after opening it over a copy that won't quit: $(now)"; [ "$(now)" = "\"version\":\"$V\"" ]
+          if kill -0 $OLD 2>/dev/null; then echo "The old copy is still running"; exit 1; fi
+          curl -fsS -X POST -d '{}' http://localhost:4848/api/quit
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: "dist/LIVE Quiz for Mac.zip" }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: node scripts/build.mjs
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item README.md "dist/windows/"
+          Compress-Archive -Path "dist/windows/*" -DestinationPath "out/LIVE Quiz for Windows.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "out/LIVE Quiz for Windows.zip" }

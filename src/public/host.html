@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>LIVE Quiz</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --line: #e4e7ec; --line2: #eef0f3; --text: #111827; --muted: #6b7280; --soft: #f3f4f6;
+    --accent: #2563eb; --accent-d: #1d4ed8; --accent-bg: #eff6ff;
+    --green: #15803d; --green-bg: #ecfdf3; --red: #dc2626; --red-bg: #fef2f2; --gold: #b45309; --gold-bg: #fffbeb; --blue: #2563eb; --blue-bg: #eff6ff;
+  }
+  /* The host page follows the overlay's look: blue for Plain, purple, or green for Christmas. */
+  body.purple { --accent: #7c2ce8; --accent-d: #6420c4; --accent-bg: #f5f0ff; }
+  body.xmas { --accent: #15803d; --accent-d: #166534; --accent-bg: #ecfdf3; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  /* ---------- top bar and tabs ---------- */
+  header { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1280px; margin: 0 auto; display: flex; align-items: center; gap: 18px; padding: 0 24px; height: 60px; }
+  .logo { font-weight: 800; font-size: 18px; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+  .logo i { width: 26px; height: 26px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; font-style: normal; font-size: 15px; }
+  .tabs { display: flex; gap: 4px; height: 100%; }
+  .tab { border: 0; border-radius: 0; background: none; padding: 0 14px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; height: 100%; }
+  .tab:hover:not(:disabled) { color: var(--text); background: none; }
+  .tab.on { color: var(--text); border-bottom-color: var(--accent); }
+  .tab .warn { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-left: 6px; vertical-align: middle; }
+  .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #d1d5db; flex: none; }
+  .dot.ok { background: #22c55e; } .dot.warn { background: #f59e0b; } .dot.bad { background: var(--red); }
+  main { max-width: 1280px; margin: 0 auto; padding: 22px 24px 40px; }
+  .page { display: none; } .page.on { display: block; }
+  /* ---------- basics ---------- */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .card + .card { margin-top: 18px; }
+  h2 { font-size: 17px; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
+  h2 .sub { font-weight: 500; font-size: 13px; color: var(--muted); }
+  .muted { color: var(--muted); } .small { font-size: 13px; }
+  button { font: inherit; font-weight: 600; border: 1px solid var(--line); background: #fff; color: var(--text); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--soft); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.sm { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+  button.dark { background: var(--text); border-color: var(--text); color: #fff; }
+  button.dark:hover:not(:disabled) { background: #374151; }
+  button.green { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.green:hover:not(:disabled) { background: var(--accent-d); }
+  button.plain { border-color: transparent; background: none; color: var(--muted); }
+  button.plain:hover:not(:disabled) { color: var(--text); background: var(--soft); }
+  button.danger { color: var(--red); }
+  input, select, textarea { font: inherit; background: #fff; color: var(--text); border: 1px solid #d0d5dd; border-radius: 10px; padding: 9px 12px; width: 100%; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #c7d7fe; border-color: #84a9ff; }
+  textarea { resize: vertical; min-height: 64px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  kbd { background: var(--soft); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; font: 12px ui-monospace, Consolas, monospace; }
+  /* switch */
+  .switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; font-size: 14px; user-select: none; margin: 0; }
+  .switch input { display: none; }
+  .switch .tr { width: 40px; height: 23px; border-radius: 999px; background: #d0d5dd; position: relative; transition: background .15s; flex: none; }
+  .switch .tr::after { content: ""; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .switch input:checked + .tr { background: var(--accent); }
+  .switch input:checked + .tr::after { transform: translateX(17px); }
+  .switch.gold input:checked + .tr { background: #d97706; }
+  /* ---------- run the quiz ---------- */
+  .stage { --pv: 330px; display: grid; grid-template-columns: var(--pv) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .preview { position: relative; width: var(--pv); aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden; background: linear-gradient(165deg, #3b4a5a, #1d2a22 55%, #4a3328); box-shadow: 0 8px 24px rgba(16,24,40,.12); }
+  .preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; pointer-events: none; }
+  .preview .lbl { position: absolute; left: 10px; top: 10px; z-index: 2; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #fff; background: rgba(0,0,0,.45); padding: 3px 8px; border-radius: 6px; }
+  .prevnote { font-size: 12px; color: var(--muted); text-align: center; margin-top: 8px; width: var(--pv); }
+  .ctl { min-width: 0; }
+  .onair { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .onair .dot { width: 10px; height: 10px; }
+  .qtext { font-size: 26px; font-weight: 700; line-height: 1.25; margin: 8px 0 16px; }
+  .qtext.empty { color: var(--muted); font-weight: 600; font-size: 20px; margin: 14px 0 22px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .opt { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; background: #fff; }
+  .opt .b { position: absolute; inset: 0 auto 0 0; background: var(--blue-bg); width: 0; transition: width .3s; }
+  .opt > * { position: relative; }
+  .opt .l { width: 28px; height: 28px; border-radius: 8px; background: var(--soft); display: grid; place-items: center; font-weight: 800; flex: none; }
+  .opt .n { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .opt.right { border-color: #86efac; }
+  .opt.right .l { background: var(--green); color: #fff; }
+  .opts.hiddenopts .opt { opacity: .55; border-style: dashed; }
+  .status { margin: 18px 0 14px; padding: 12px 16px; border-radius: 12px; background: var(--soft); font-size: 15px; display: flex; align-items: center; gap: 12px; min-height: 52px; }
+  .status.blue { background: var(--blue-bg); } .status.green { background: var(--green-bg); } .status.gold { background: var(--gold-bg); } .status.red { background: var(--red-bg); }
+  .big { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .main-btn { width: 100%; font-size: 21px; padding: 18px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .main-btn kbd { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.3); color: #fff; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .toggles { display: flex; gap: 26px; flex-wrap: wrap; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line2); }
+  .feed { margin-top: 14px; font-size: 13px; max-height: 150px; overflow: auto; border: 1px solid var(--line2); border-radius: 10px; }
+  .feed div { display: flex; justify-content: space-between; padding: 5px 12px; border-bottom: 1px solid var(--line2); }
+  .feed div:last-child { border-bottom: 0; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--gold-bg); color: var(--gold); margin-left: 6px; font-weight: 600; }
+  .badge2x { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 6px; background: #fde68a; color: #78350f; letter-spacing: .03em; }
+  .lower { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 18px; align-items: start; }
+  .lower .card + .card { margin-top: 0; }
+  /* questions */
+  .qlist { display: flex; flex-direction: column; gap: 8px; max-height: 560px; overflow: auto; }
+  .qi { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fff; }
+  .qi.current { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+  .qi .num { width: 30px; height: 30px; border-radius: 8px; background: var(--soft); display: grid; place-items: center; font-weight: 700; font-size: 13px; color: var(--muted); }
+  .qi.asked .num { background: var(--green-bg); color: var(--green); }
+  .qi .txt { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qi .meta { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .editor { border: 1px solid var(--line); background: #fafbfc; border-radius: 14px; padding: 4px 16px 16px; margin-bottom: 12px; }
+  .ansrow { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; margin-top: 8px; }
+  .ansrow b { text-align: center; }
+  .ansrow label { margin: 0; font-weight: 500; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .ansrow input[type=radio] { width: auto; }
+  /* scores */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { padding: 8px 6px; border-bottom: 1px solid var(--line2); text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  td.pts { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .sws1 { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; border: 1px solid rgba(0,0,0,.15); }
+  tr.top1 td { background: var(--gold-bg); }
+  .scores { max-height: 560px; overflow: auto; }
+  /* ---------- set up ---------- */
+  .setup { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .setup .card + .card { margin-top: 0; }
+  .setup .col { display: grid; gap: 18px; }
+  .stepnum { width: 26px; height: 26px; border-radius: 50%; background: var(--text); color: #fff; display: grid; place-items: center; font-size: 13px; flex: none; }
+  .url { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; flex: 1; user-select: all; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  ol.steps { padding-left: 20px; margin: 10px 0 0; } ol.steps li { margin: 5px 0; }
+  .layout { display: flex; gap: 18px; align-items: flex-start; }
+  .phone { position: relative; width: 210px; flex: none; aspect-ratio: 9 / 16; border-radius: 16px; overflow: hidden; touch-action: none; user-select: none; background: linear-gradient(165deg, #3b4a5a, #1d2a22 55%, #4a3328); }
+  .zone { position: absolute; background: rgba(0,0,0,.3); color: rgba(255,255,255,.6); font-size: 9px; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+  .lbox { position: absolute; border-radius: 6px; border: 2px solid #fbbf24; background: rgba(251,191,36,.25); color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-align: center; cursor: grab; }
+  .lbox:active { cursor: grabbing; }
+  .lbox[data-k=question], .lbox[data-k=game] { border-color: #60a5fa; background: rgba(96,165,250,.3); }
+  .lbox[data-k=final] { border-color: #c4b5fd; background: rgba(196,181,253,.2); border-style: dashed; }
+  .lbox.off { display: none; }
+  .lbox .h { position: absolute; width: 14px; height: 14px; right: -2px; bottom: -2px; background: #fff; border-radius: 4px 0 6px 0; cursor: nwse-resize; }
+  .lbox[data-k=question] .h, .lbox[data-k=game] .h { bottom: auto; top: -2px; border-radius: 0 6px 0 4px; cursor: nesw-resize; }
+  .urls { display: grid; gap: 6px; margin-top: 8px; }
+  .urls .row { flex-wrap: nowrap; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; margin-top: 14px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 18px; border-radius: 10px; z-index: 50; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+  .toast.bad { background: var(--red); }
+  /* look tiles */
+  .looks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .look { display: flex; align-items: center; gap: 12px; padding: 10px; text-align: left; border-radius: 12px; }
+  .look.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-bg); }
+  .look .sw { width: 58px; height: 44px; flex: none; border-radius: 6px; border: 2px solid; position: relative; overflow: hidden; }
+  .look .sw::after { content: ""; position: absolute; left: 7px; right: 7px; bottom: 8px; height: 6px; border-radius: 2px; }
+  .look .sw.w { background: #fff; border-color: #d1d5db; } .look .sw.w::after { background: #2563eb; }
+  .look .sw.p { background: linear-gradient(180deg, #15101f, #0b0910); border-color: #8b2cf5; } .look .sw.p::after { background: linear-gradient(90deg, #8b2cf5, #e63cff); }
+  .look .sw.x { background: linear-gradient(180deg, #fff 0 6px, #0f3321 6px, #06170e); border-color: #d42638; } .look .sw.x::after { background: repeating-linear-gradient(-45deg, #fff 0 5px, #d42638 5px 10px); }
+  .look small { display: block; font-weight: 500; color: var(--muted); font-size: 12px; }
+  /* messages across the top (update, blurry overlay) */
+  .note { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; font-size: 14px; background: var(--accent-bg); border: 1px solid var(--line); }
+  .note > span { flex: 1; min-width: 220px; }
+  .note.warn { background: var(--gold-bg); border-color: #fde68a; }
+
+  /* ---------- picking a game ---------- */
+  .games { display: flex; gap: 8px; margin-bottom: 14px; }
+  .game { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; font-size: 16px; border-radius: 14px; white-space: nowrap; }
+  .game span { font-size: 20px; line-height: 1; }
+  .game.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .game.on:hover:not(:disabled) { background: var(--accent-d); }
+  /* ---------- content / teams / options / leaderboard ---------- */
+  .seg { display: flex; gap: 4px; background: #e9ebef; border-radius: 12px; padding: 4px; grid-column: 1 / -1; }
+  .seg button { flex: 1; border: 0; background: none; color: var(--muted); padding: 7px 10px; border-radius: 9px; }
+  .seg button:hover:not(.on) { color: var(--text); background: none; }
+  .seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(16,24,40,.14); }
+  .lower .card { display: none; } .lower .card.sel { display: block; }
+  /* ---------- Catchphrase and Survey Says ---------- */
+  h3 { font-size: 13px; margin: 0 0 6px; } h3 .muted { font-weight: 500; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; margin-top: 14px; }
+  .two .feed { margin: 0; height: 170px; max-height: none; }
+  .two .feed div { align-items: center; gap: 8px; min-height: 34px; }
+  .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cut2 { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+  .nw { white-space: nowrap; }
+  .mini { width: auto; max-width: 150px; padding: 4px 8px; font-size: 13px; border-radius: 8px; }
+  .cpnow { display: flex; align-items: center; gap: 16px; margin: 10px 0 4px; } .cpnow > div { min-width: 0; }
+  .thumb { width: 92px; height: 70px; object-fit: cover; border-radius: 10px; flex: none; background: var(--soft); } .thumb.big { width: 160px; height: 110px; object-fit: contain; }
+  .emo { font-size: 34px; line-height: 1.2; max-width: 190px; flex: none; }
+  button.opt { text-align: left; width: 100%; } button.opt:disabled { opacity: 1; } button.opt.right { background: var(--green-bg); }
+  .opts.sv { gap: 8px; } .opts.sv .opt { padding: 7px 12px; font-size: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; max-height: 110px; overflow: auto; }
+  .chipt { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; } .chipt.on { border-color: var(--text); }
+  .tieDot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; }
+  .chipt i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }
+  .rnd { border: 1px solid var(--line); border-radius: 12px; margin-top: 8px; } .rh { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 4px; }
+  .rh .rt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; font-weight: 500; color: var(--text); }
+  .rb { padding: 0 14px 14px; border-top: 1px solid var(--line2); }
+  .rnd .qlist { max-height: none; }
+  .btn { display: inline-block; margin: 0; font-weight: 600; border: 1px solid var(--line); background: #fff; cursor: pointer; } .btn:hover { background: var(--soft); } .btn.sm { padding: 5px 10px; font-size: 13px; border-radius: 8px; line-height: 1.5; }
+  .qi .num { overflow: hidden; } .qi .num img { width: 100%; height: 100%; object-fit: cover; }
+  .nwr { flex-wrap: nowrap; gap: 2px; }
+  .srow { display: grid; grid-template-columns: 1.2fr 78px 1.6fr; gap: 8px; margin-top: 8px; } .srow.head { font-size: 13px; font-weight: 600; margin-top: 14px; }
+  .sws { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 16px; }
+  .tlist { margin-top: 14px; display: grid; gap: 6px; max-height: 420px; overflow: auto; }
+  .trow { display: grid; grid-template-columns: 40px minmax(90px, 1fr) auto auto auto; gap: 10px; align-items: center; }
+  .trow input[type=color] { padding: 3px; height: 38px; }
+  .mem { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 18px; margin-top: 10px; max-height: 320px; overflow: auto; } .mem > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+
+  /* ---------- half screen (LIVE Quiz on one side, TikTok's chat on the other) ----------
+     Everything needed while live stays on screen without scrolling: a small preview beside the
+     controls, a thinner top bar, and Questions / Leaderboard as two tabs instead of a long page. */
+  @media (max-width: 1100px) {
+    .bar { height: 50px; padding: 0 14px; gap: 10px; }
+    .logo { font-size: 16px; }
+    .tab { padding: 0 9px; font-size: 14px; white-space: nowrap; }
+    .bar .pill .long { display: none; }
+    .bar .pill { font-size: 12px; gap: 5px; }
+    main { padding: 12px 12px 28px; }
+    .card { padding: 14px; border-radius: 14px; }
+    .stage { --pv: 210px; gap: 16px; }
+    .qtext { font-size: 21px; margin: 4px 0 10px; }
+    .qtext.empty { font-size: 17px; margin: 8px 0 14px; }
+    .opts { gap: 8px; }
+    .opt { padding: 8px 10px; font-size: 15px; gap: 8px; line-height: 1.25; }
+    .opt .l { width: 26px; height: 26px; }
+    .status { margin: 10px 0; padding: 8px 12px; min-height: 44px; font-size: 14px; }
+    .big { font-size: 26px; }
+    .main-btn { font-size: 18px; padding: 14px; }
+    .tools { margin-top: 10px; gap: 6px; }
+    .toggles { margin-top: 10px; padding-top: 10px; gap: 10px 20px; }
+    .feed { max-height: 104px; margin-top: 10px; }
+    .hint.keys { display: none; }
+    .lower, .setup { grid-template-columns: minmax(0, 1fr); margin-top: 12px; gap: 12px; }
+    .setup { margin-top: 0; } .setup .col { gap: 12px; min-width: 0; }
+    .qlist, .scores { max-height: none; }
+    .seg { padding: 3px; } .seg button { padding: 6px; font-size: 14px; }
+    .games { gap: 6px; margin-bottom: 10px; } .game { padding: 8px 6px; font-size: 14px; gap: 7px; border-radius: 11px; } .game span { font-size: 16px; }
+    .two { margin-top: 10px; gap: 10px; } .two .feed { height: 112px; }
+    .cpnow { margin: 6px 0; gap: 12px; } .thumb { width: 72px; height: 56px; } .emo { font-size: 26px; max-width: 130px; }
+    .opts.sv { gap: 6px; } .opts.sv .opt { padding: 5px 9px; font-size: 13px; } .opts.sv .l { width: 22px; height: 22px; font-size: 12px; }
+  }
+  @media (max-width: 800px) {
+    .logo b { display: none; }
+    .stage { --pv: 170px; gap: 14px; }
+    .qi { grid-template-columns: 30px minmax(0, 1fr); }
+    .qi > .row { grid-column: 2; }
+    .qi .txt { white-space: normal; }
+  }
+  @media (max-width: 620px) {
+    #players { display: none; }
+    .stage { --pv: 124px; gap: 12px; } .prevnote, .preview .lbl { display: none; }
+    .opts:not(.sv) { grid-template-columns: 1fr; gap: 6px; } .opts.sv .n { font-size: 12px; }
+    .two { grid-template-columns: 1fr; } .two .feed { height: 84px; } .srow { grid-template-columns: 1fr 66px 1fr; } .trow { gap: 6px; }
+    .layout { flex-wrap: wrap; } .grid2, .looks { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <span class="logo"><i id="logoI">?</i><b>LIVE Quiz</b></span>
+    <nav class="tabs">
+      <button class="tab on" data-tab="run" onclick="tab('run')">Play</button>
+      <button class="tab" data-tab="setup" onclick="tab('setup')">Set up<span class="warn" id="setupWarn" hidden></span></button>
+    </nav>
+    <span class="spacer"></span>
+    <span class="pill" id="chatPill"><span class="dot"></span><span>Chat not connected</span></span>
+    <span class="pill" id="ovPill"><span class="dot"></span><span>Overlay not added</span></span>
+    <span class="pill" id="players"></span>
+    <button class="sm plain" onclick="quitApp()">Quit</button>
+  </div>
+</header>
+
+<main>
+  <div class="note" id="updNote" hidden></div>
+  <div class="note warn" id="sizeNote" hidden></div>
+  <div class="note warn" id="oldNote" hidden><span><b>Your overlay needs refreshing.</b> TikTok LIVE Studio still has the one from before the update, which can't show the new games. Delete the <b>Link</b> source and add it again (Set up, step 2). This is only needed once.</span></div>
+  <!-- ======================= RUN THE QUIZ ======================= -->
+  <section class="page on" id="page-run">
+    <div class="games" id="games"></div>
+    <div class="card">
+      <div class="stage">
+        <div>
+          <div class="preview"><span class="lbl">LIVE PREVIEW</span><iframe id="pv" src="/overlay?preview=1" title="What viewers see"></iframe></div>
+          <div class="prevnote">What viewers see on your stream</div>
+        </div>
+        <div class="ctl">
+          <div class="onair" id="onair"></div>
+          <div id="now"></div>
+          <button class="main-btn green" id="bMain" onclick="next()"></button>
+          <div class="tools">
+            <button class="sm" id="bPrev" onclick="prev()">◀ <span id="prevLbl">Back</span></button>
+            <button class="sm" id="bStop" onclick="api('lock')">⏹ Stop timer now</button><span class="row" id="gtools"></span>
+            <span class="spacer"></span>
+            <button class="sm" data-ph="intro" onclick="show('intro')">How to play</button>
+            <button class="sm" data-ph="final" onclick="show('final')">Final results 🏆</button>
+            <button class="sm" data-ph="hidden" onclick="show('hidden')">Hide game</button>
+          </div>
+          <div class="toggles">
+            <label class="switch gold" title="Every question asked while this is on is worth double. Viewers see “2× POINTS” on the question.">
+              <input type="checkbox" id="dbl" onchange="api('double',{on:this.checked})"><span class="tr"></span>⭐ Double points round</label>
+            <label class="switch" title="If anyone in the top 3 has the same points at the end, they each pick a number and the closest to a random one takes the place."><input type="checkbox" id="tieOn" onchange="api('settings',{tieBreak:this.checked})"><span class="tr"></span>🎲 Tie-breaker</label>
+            <label class="switch"><input type="checkbox" id="board" onchange="api('board',{visible:this.checked})"><span class="tr"></span>Show Top 5 on stream</label>
+          </div>
+          <p class="hint keys">Shortcut: <kbd>Space</kbd> does the big button.</p>
+          <div class="feed" id="feed" style="display:none"></div>
+          <div id="guesses"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lower">
+      <div class="seg"><button data-low="q" class="on" onclick="low('q')" id="contentTab">Questions</button><button data-low="t" onclick="low('t')">Teams</button><button data-low="o" onclick="low('o')">Options</button><button data-low="s" onclick="low('s')">Leaderboard</button></div>
+      <div class="card" data-lowcard="t" id="teamsPane"></div>
+      <div class="card" data-lowcard="o">
+        <h2>Options <span class="sub">for this game</span></h2>
+        <div id="quizOpts" class="grid2">
+          <div><label for="title">Quiz title</label><input id="title" /></div>
+          <div><label for="seconds">Seconds to answer</label><input id="seconds" type="number" min="5" max="120" /></div>
+        </div>
+        <div id="optsPane"></div>
+        <div class="grid2"><div><label for="tieSecs">Tie-breaker: seconds to pick a number</label><input id="tieSecs" type="number" min="5" max="120" onchange="api('settings',{tieSeconds:this.value})"><p class="hint">Turn the tie-breaker on beside “Double points round”.</p></div></div>
+        <label style="margin-top:20px">Try it without going live</label>
+        <div class="row"><button class="sm" onclick="api('simulateCrowd',{count:40})">Pretend 40 people play</button><button class="sm" onclick="api('simulateCrowd',{count:100})">Pretend 100 people play</button></div>
+        <p class="hint">Press it while the timer is running (or while “Join a team” is showing). Clear the scores afterwards.</p>
+      </div>
+      <div class="card sel" data-lowcard="q"><div id="lowGame" hidden><div id="gamePane"></div></div><div id="lowQuiz">
+        <h2>Questions <span class="sub" id="qcount"></span><span class="spacer"></span>
+          <button class="sm" onclick="newQ('choice')">+ A/B/C/D question</button>
+          <button class="sm" onclick="newQ('number')">+ Number question</button></h2>
+        <div id="editor"></div>
+        <div class="qlist" id="qlist"></div>
+      </div></div>
+      <div class="card" data-lowcard="s">
+        <h2>Leaderboard <span class="sub" id="pcount"></span><span class="spacer"></span><a href="/scores.csv"><button class="sm">Download</button></a></h2>
+        <div class="scores" id="scores"></div>
+        <div class="row" style="margin-top:14px"><button class="sm plain danger" onclick="resetScores()">Start a new game (clear scores)</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= SET UP ======================= -->
+  <section class="page" id="page-setup">
+    <div class="setup">
+      <div class="col">
+        <div class="card">
+          <h2><span class="stepnum">1</span> Connect to your TikTok chat</h2>
+          <label for="username">Your TikTok username</label>
+          <div class="row">
+            <input id="username" placeholder="yourname (no @)" style="flex:1" />
+            <button class="dark" onclick="connect()">Connect</button>
+            <button class="plain" onclick="api('disconnect')">Stop</button>
+          </div>
+          <p class="hint" id="chatMsg"></p>
+        </div>
+
+        <div class="card">
+          <h2><span class="stepnum">2</span> Add the quiz to TikTok LIVE Studio <span class="sub">(once)</span></h2>
+          <div class="row" style="flex-wrap:nowrap"><span class="url" id="ovUrl"></span><button onclick="copyUrl()">Copy</button></div>
+          <ol class="steps small">
+            <li>In <b>TikTok LIVE Studio</b>, click <b>+</b> next to <b>Sources</b> → <b>Link</b>.</li>
+            <li>Paste the address above, tick <b>Custom resolution</b> and type <b>1080</b> wide by <b>1920</b> tall, then add it. <b>This is what keeps it sharp.</b></li>
+            <li>Right-click it → <b>Full screen</b>, and keep it at the top of the Sources list (above your camera).</li>
+            <li>The background is see-through: only the quiz shows, and only while it's on.</li>
+          </ol>
+          <p class="hint" id="sizeMsg"></p>
+          <details>
+            <summary>Or add each part separately and arrange them in TikTok LIVE Studio</summary>
+            <p class="hint">Add each one as its own <b>Link</b> source instead of the address above. Each part fills its source's width, so make the source the shape of the part.</p>
+            <div class="urls" id="widgetUrls"></div>
+          </details>
+        </div>
+
+        <div class="card">
+          <h2>Look</h2>
+          <div class="looks">
+            <button class="look" data-look="plain" onclick="setLook('plain')"><span class="sw w"></span><span>Plain<small>Simple and easy to read</small></span></button>
+            <button class="look" data-look="itsr17" onclick="setLook('itsr17')"><span class="sw p"></span><span>Purple<small>Dark with a purple glow</small></span></button>
+            <button class="look" data-look="christmas" onclick="setLook('christmas')"><span class="sw x"></span><span>Christmas<small>Green and red with snow</small></span></button>
+          </div>
+          <p class="hint">Changes the quiz on your stream and this page straight away.</p>
+        </div>
+
+        <div class="card">
+          <h2>For every game</h2>
+          <div class="grid2">
+            <div><label for="nameLength">Longest name shown (letters)</label><input id="nameLength" type="number" min="5" max="30" /></div>
+            <div><label for="delaySeconds">Stream delay (seconds)</label><input id="delaySeconds" type="number" min="0" max="30" /></div>
+          </div>
+          <p class="hint">Viewers see your stream a few seconds late, so their timer hits zero after yours. Answers sent before <i>their</i> timer hit zero still count for this many seconds; after that, nothing more is let in. 6 suits most streams.</p>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <h2>Where the game sits on your screen</h2>
+          <div class="layout">
+            <div class="phone" id="phone">
+              <div class="zone" style="left:0;top:0;right:0;height:10%">TikTok's top bar</div>
+              <div class="zone" style="left:0;top:60%;width:70%;height:31%">comments (on phones)</div>
+              <div class="zone" style="left:0;top:91%;right:0;bottom:0">TikTok's buttons</div>
+              <div class="lbox" data-k="final">👑 Final results<i class="h"></i></div>
+              <div class="lbox" data-k="board">🏆 Top 5<i class="h"></i></div>
+              <div class="lbox" data-k="question">❓ Question<i class="h"></i></div>
+              <div class="lbox" data-k="game">🎮 Game<i class="h"></i></div>
+            </div>
+            <div class="small muted">
+              <p style="margin:0 0 8px">Drag a box to <b>move</b> it. Drag its white corner to make it <b>bigger or smaller</b>. Your stream changes as you go.</p>
+              <p style="margin:0 0 12px">The shaded areas are roughly where TikTok puts its own bar, comments and buttons on viewers' phones.</p>
+              <label class="switch" style="margin:0 0 12px"><input type="checkbox" id="showFinal" onchange="renderLayout()"><span class="tr"></span>Show the Final results box</label>
+              <button class="sm" onclick="api('settings',{layout:'reset'})">Reset to default</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Test without going live</h2>
+          <label for="simText">Pretend a viewer typed…</label>
+          <div class="row">
+            <input id="simName" placeholder="Name" style="width:150px;flex:none" value="Test viewer" />
+            <input id="simText" placeholder="e.g. B" style="flex:1;width:auto" />
+            <button onclick="simulate()">Send</button>
+          </div>
+          <div class="row" style="margin-top:10px"><button class="sm" onclick="api('simulateCrowd',{count:25})">Pretend 25 viewers answer</button><span class="small muted">There's a bigger crowd in each game's Options.</span></div>
+          <details>
+            <summary>Advanced</summary>
+            <label for="signKey">Euler Stream key (only if the chat connection keeps saying “rate limit”)</label>
+            <input id="signKey" placeholder="leave empty" />
+            <p class="hint" id="dataDir"></p>
+          </details>
+        </div>
+
+        <div class="card">
+          <h2>Updates <span class="sub" id="ver"></span></h2>
+          <div class="row"><button id="bCheck" onclick="api('checkUpdate')">Check for updates</button><span class="small muted" id="updMsg" style="flex:1"></span></div>
+          <p class="hint">LIVE Quiz looks for updates by itself. When there's one, a message appears at the top of this page.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="/host-games.js"></script>
+<script>
+  // TikTok LIVE Studio won't accept "localhost" in a Link. localtest.me is a public name that always
+  // points back to the computer it's typed on, so the overlay links use it instead.
+  const OV = `http://localtest.me:${location.port || 4848}`;
+  const L = ["A", "B", "C", "D"];
+  let S = null, offset = 0, editing = null, formDirty = false;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const now = () => Date.now() + offset;
+  /** The state of the game that's on. */
+  const V = () => (S.game === "quiz" ? S.quiz : S.play);
+  /** Redraw only what changed, so a busy chat doesn't rebuild buttons and scrolled lists. */
+  const drawn = new Map();
+  function H(id, html) {
+    if (drawn.get(id) === html) return;
+    const el = $(id);
+    if (document.activeElement?.tagName === "SELECT" && el.contains(document.activeElement)) return; // its list is open
+    drawn.set(id, html);
+    const at = [...el.querySelectorAll(".feed")].map((f) => f.scrollTop);
+    el.innerHTML = html;
+    el.querySelectorAll(".feed").forEach((f, i) => at[i] && (f.scrollTop = at[i]));
+  }
+
+  function tab(t) {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+    document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === "page-" + t));
+    if (t === "setup") renderLayout();
+  }
+  function toast(t, bad) {
+    const d = document.createElement("div");
+    d.className = "toast" + (bad ? " bad" : "");
+    d.textContent = t;
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), bad ? 6000 : 2500);
+  }
+  async function api(name, body) {
+    try {
+      const r = await fetch("/api/" + name, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Something went wrong");
+      return j.result;
+    } catch (e) {
+      toast(e.message, true);
+      throw e;
+    }
+  }
+  const show = (phase) => api("show", { phase });
+
+  /* ---------- settings ---------- */
+  const fields = ["username", "title", "nameLength", "seconds", "delaySeconds", "signKey"];
+  const numeric = new Set(["nameLength", "seconds", "delaySeconds"]);
+  for (const f of fields) {
+    $(f).addEventListener("input", () => (formDirty = true));
+    $(f).addEventListener("change", () => {
+      const v = $(f).value;
+      api("settings", { [f]: numeric.has(f) ? Number(v) : v }).then(() => (formDirty = false));
+    });
+  }
+  async function connect() {
+    await api("settings", { username: $("username").value });
+    await api("connect");
+  }
+  const setLook = (look) => api("settings", { look });
+  function low(k) {
+    document.querySelectorAll("[data-low]").forEach((b) => b.classList.toggle("on", b.dataset.low === k));
+    document.querySelectorAll("[data-lowcard]").forEach((c) => c.classList.toggle("sel", c.dataset.lowcard === k));
+  }
+  const copyText = (t) => navigator.clipboard.writeText(t).then(() => toast("Copied"));
+  const copyUrl = () => copyText($("ovUrl").textContent);
+  function simulate() {
+    api("simulate", { name: $("simName").value, text: $("simText").value }).then((r) => {
+      toast(r ? (r.kind === "repeat" ? `${r.name} already answered — only the first answer counts` : `${r.name} answered ${r.label}`) : "Not an answer right now (start the timer first, and type a letter)");
+      $("simText").value = "";
+    });
+  }
+  $("simText").addEventListener("keydown", (e) => e.key === "Enter" && simulate());
+  function resetScores() {
+    if (confirm("Clear all scores and start a new quiz? (Your questions are kept.)")) api("resetScores");
+  }
+  function quitApp() {
+    if (confirm("Close LIVE Quiz? The quiz disappears from your stream. Scores are saved.")) api("quit").then(() => (closed = true, es.close(), document.body.innerHTML = "<p style='padding:40px'>LIVE Quiz is closed. You can close this tab.</p>"));
+  }
+
+  /* ---------- closing: this page is the app's window, so closing it closes LIVE Quiz ---------- */
+  let closed = false, reloading = false;
+  window.addEventListener("beforeunload", (e) => {
+    // Chrome asks "Leave site?" if the quiz is on a stream right now.
+    if (!closed && !reloading && S && V().phase !== "hidden" && S.overlays.length) e.preventDefault();
+  });
+  window.addEventListener("pagehide", () => {
+    if (!closed && !reloading) navigator.sendBeacon("/api/bye", "{}");
+  });
+
+  // Chrome puts tabs that aren't used for a while to sleep: that isn't closing.
+  document.addEventListener("freeze", () => navigator.sendBeacon("/api/bye", '{"asleep":true}'));
+  document.addEventListener("resume", () => navigator.sendBeacon("/api/bye", '{"awake":true}'));
+
+  /* ---------- updates and the overlay's sharpness ---------- */
+  function installUpdate() {
+    if (V().phase !== "hidden" && !confirm("Update now? The game disappears from your stream for a few seconds. Questions and scores are kept.")) return;
+    api("installUpdate");
+  }
+  let later = "";
+  function renderUpdate() {
+    const u = S.update, n = $("updNote");
+    $("ver").textContent = "version " + S.version;
+    $("bCheck").disabled = ["checking", "downloading", "restarting"].includes(u.state);
+    $("updMsg").textContent = { checking: "Checking…", latest: "You have the newest version.", available: `Version ${u.version} is ready.`, downloading: "Downloading…", restarting: "Restarting…", error: u.message }[u.state] || "";
+    const busy = u.state === "downloading" || u.state === "restarting";
+    const problem = u.state === "error" && u.version;
+    // Only before or after a quiz, never during one.
+    n.hidden = !(busy || ((u.state === "available" || problem) && u.version !== later && ["hidden", "final"].includes(V().phase)));
+    if (!n.hidden) n.innerHTML = busy
+      ? `<span><b>Updating LIVE Quiz…</b> This page comes back by itself in a few seconds.</span>`
+      : `<span><b>LIVE Quiz ${esc(u.version)} is ready.</b> ${esc(problem ? u.message : u.notes)}</span><button class="green sm" onclick="installUpdate()">${problem ? "Try again" : "Update now"}</button><button class="plain sm" onclick="later=S.update.version;renderUpdate()">Later</button>`;
+  }
+  /** How sharp an overlay is: the pixels it has, compared with what it needs on a 1080 × 1920 screen. */
+  const NEED = { "": 1080, board: 430, question: 1008, final: 900 };
+  const TALL = { "": 1920, board: 490, question: 760, final: 740 };
+  const sharpness = (o) => Math.min(o.w / NEED[o.widget], o.h / TALL[o.widget]);
+  function renderSize() {
+    $("oldNote").hidden = !S.oldOverlay;
+    const list = S.overlays.filter((o) => o.w && o.h);
+    const bad = list.filter((o) => sharpness(o) < 0.9).sort((a, b) => sharpness(a) - sharpness(b))[0];
+    $("sizeNote").hidden = !bad;
+    if (bad) {
+      const n = bad.widget;
+      $("sizeNote").innerHTML = `<span><b>The quiz will look blurry on your stream.</b> TikTok LIVE Studio is drawing it at only ${bad.w} × ${bad.h} and stretching it. In LIVE Studio, open that <b>Link</b> source's settings (or delete it and add it again), tick <b>Custom resolution</b> and type <b>${n ? NEED[n] + 32 : 1080}</b> × <b>${n ? TALL[n] + 32 : 1920}</b>.</span>`;
+    }
+    $("sizeMsg").innerHTML = !list.length ? "Once it's added, this tells you if it's sharp." : bad ? "⚠️ Too small at the moment: see the message at the top of the page." : `✅ Sharp: TikTok LIVE Studio is drawing it at ${list.map((o) => `${o.w} × ${o.h}`).join(", ")}.`;
+  }
+  function renderLook() {
+    const look = S.hostSettings.look, x = look === "christmas";
+    $("tieOn").checked = !!S.hostSettings.tieBreak;
+    if (document.activeElement !== $("tieSecs")) $("tieSecs").value = S.hostSettings.tieSeconds ?? 30;
+    document.body.classList.toggle("xmas", x);
+    document.body.classList.toggle("purple", look === "itsr17");
+    $("logoI").textContent = x ? "🎄" : "?";
+    document.querySelectorAll("[data-look]").forEach((b) => b.classList.toggle("on", b.dataset.look === look));
+  }
+
+  /* ---------- running ---------- */
+  function next() {
+    const st = V();
+    if (st.next.kind === "tieWait") return;
+    if ((st.phase === "question" || st.phase === "play" || st.phase === "checking") && st.next.kind !== "square") return; // the timer finishes first
+    if (st.next.kind === "none") return toast(st.next.label);
+    api("next", { kind: st.next.kind });
+  }
+  function prev() {
+    const p = V().prev;
+    if (p.kind === "cancelTie" && V().tie?.count && !confirm("Cancel the tie-breaker? The numbers people picked are thrown away. You can play it again.")) return;
+    if (S.game !== "quiz" && p.kind === "cancel" && S.play.phase !== "ready" && !confirm("Cancel this one? Its guesses and points will be thrown away. You can play it again later.")) return;
+    if (p.kind === "none") return toast(p.label);
+    if (S.game === "quiz" && p.kind === "cancel" && S.quiz.phase !== "ready" && S.quiz.answerCount > 0 && !confirm(`Cancel this question? Its ${S.quiz.answerCount} answer(s) so far will be thrown away. You can ask it again later.`)) return;
+    api("prev");
+  }
+  function askOne(i) {
+    const q = S.questions[i];
+    if (S.quiz.asked.includes(q.id) && !confirm("This question has already been asked. Asking it again clears its answers and the points people got for it. Ask again?")) return;
+    api("ask", { index: i });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (!S || !$("page-run").classList.contains("on") || e.target.closest("input, textarea, select, button") || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === " " || e.key === "ArrowRight") { e.preventDefault(); next(); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
+  });
+
+  const ON_AIR = {
+    hidden: ["", "Nothing on stream"],
+    intro: ["ok", "On stream: How to play"],
+    teams: ["ok", "On stream: join a team"],
+    ready: ["warn", "On stream: the question (no answers yet)"],
+    question: ["bad", "On stream: timer running"],
+    checking: ["bad", "On stream: time's up"],
+    locked: ["warn", "On stream: time's up"],
+    reveal: ["ok", "On stream: the answer"],
+    final: ["ok", "On stream: final results"],
+  };
+
+  function renderNow() {
+    const st = S.quiz, q = st.current, ph = st.phase;
+    if (st.tie) return GH.tieNow(st);
+    const [cls, txt] = ON_AIR[ph] || ["", ""];
+    H("gtools", GH.tieButton(st));
+    H("guesses", "");
+    H("onair", `<span class="dot ${cls}"></span>${txt}${st.question?.double ? ' <span class="badge2x">2× POINTS</span>' : ""}`);
+
+    // The big button is always the next step.
+    const b = $("bMain");
+    let label = esc(st.next.label), dis = st.next.kind === "none";
+    if (ph === "question") { label = "Timer running…"; dis = true; }
+    if (ph === "checking") { label = `Reveal answer <span class="small" style="font-weight:500">(in <span id="tlate">${Math.ceil(Math.max(0, st.acceptUntil - now()) / 1000)}</span>s)</span>`; dis = true; }
+    H("bMain", `${label}${dis ? "" : " <kbd>Space</kbd>"}`);
+    b.disabled = dis;
+    b.className = "main-btn " + (st.next.kind === "reveal" ? "dark" : "green");
+    $("bStop").style.display = ph === "question" ? "" : "none";
+    $("bPrev").disabled = st.prev.kind === "none";
+    $("prevLbl").textContent = st.prev.kind === "none" ? "Back" : st.prev.label;
+    document.querySelectorAll("[data-ph]").forEach((x) => x.classList.toggle("dark", x.dataset.ph === ph));
+    $("dbl").checked = !!st.double;
+    $("board").checked = !!st.boardVisible;
+
+    if (!q || !["ready", "question", "checking", "locked", "reveal"].includes(ph)) {
+      const msg = !S.questions.length ? "Add some questions below to get started."
+        : ph === "intro" ? "Viewers are reading <b>How to play</b>. When you're ready, show the first question."
+        : ph === "final" ? "The final results are on stream. 🏆"
+        : "Press the green button to start.";
+      H("now", ph === "teams" && st.lobby ? GH.lobbyBox(st.lobby) : `<div class="qtext empty">${msg}</div>`);
+      $("feed").style.display = "none";
+      return;
+    }
+    const counts = st.liveCounts || [];
+    const total = Math.max(1, counts.reduce((a, x) => a + x, 0));
+    const shown = ph !== "ready";
+    let opts;
+    if (q.type === "number") {
+      opts = `<div class="status" style="margin-top:0">Closest number wins · answer <b>${esc(q.correct)} ${esc(q.unit || "")}</b></div>`;
+    } else {
+      opts = `<div class="opts ${shown ? "" : "hiddenopts"}">` + q.answers.map((a, i) => `<div class="opt ${i === q.correct ? "right" : ""}"><div class="b" style="width:${shown ? ((counts[i] || 0) / total) * 100 : 0}%"></div><span class="l">${L[i]}</span><span>${esc(a)}${i === q.correct ? " ✓" : ""}</span><span class="n">${shown ? counts[i] || 0 : ""}</span></div>`).join("") + `</div>`;
+    }
+    const n = st.answerCount, ans = `<b>${n}</b> answer${n === 1 ? "" : "s"}`;
+    let status = "", scls = "";
+    if (ph === "ready") { scls = "blue"; status = `📣 <span><b>Read the question out.</b> The answers stay hidden from viewers until you start the timer.</span>`; }
+    if (ph === "question") { scls = "red"; status = `<span class="big" id="tleft">${Math.ceil(Math.max(0, st.endsAt - now()) / 1000)}</span><span>seconds left · ${ans}</span>`; }
+    if (ph === "checking") { scls = "gold"; status = `⏰ <span><b>Time's up.</b> Catching answers sent before viewers' timer hit zero (stream delay) · ${ans}</span>`; }
+    if (ph === "locked") { scls = "gold"; status = `🔒 <span><b>Time's up</b>, no more answers · ${ans}</span>`; }
+    if (ph === "reveal" && st.result) {
+      const r = st.result;
+      scls = "green";
+      status = `✅ <span><b>${r.correctCount}</b> of ${r.total} got it right${q.type === "number" && r.closest ? ` (closest was ${r.closest.distance} away)` : ""} · <b>+${r.points}</b> point${r.points === 1 ? "" : "s"} each</span>`;
+    }
+    let fix = "";
+    if (ph === "reveal" && q.type !== "number")
+      fix = `<div class="row small muted" style="margin:-6px 0 12px">Marked the wrong answer as right? Change it and the scores fix themselves: ${q.answers.map((_, i) => `<button class="sm" ${i === q.correct ? "disabled" : ""} onclick="api('rescore',{correct:${i}})">${L[i]}</button>`).join("")}</div>`;
+    H("now", `<div class="qtext">${esc(q.text)}</div>${opts}<div class="status ${scls}">${status}</div>${fix}`);
+
+    const f = st.feed || [];
+    $("feed").style.display = f.length && shown ? "" : "none";
+    H("feed", f.map((x) => `<div><span>${esc(x.name)}</span><span><b>${esc(x.label)}</b>${x.late ? '<span class="tag">stream delay</span>' : ""}</span></div>`).join(""));
+  }
+  setInterval(() => {
+    if (!S) return;
+    const st = V().tie || V(), t = $("tleft"), a = $("tlate");
+    if (t) t.textContent = Math.ceil(Math.max(0, st.endsAt - now()) / 1000);
+    if (a) a.textContent = Math.ceil(Math.max(0, st.acceptUntil - now()) / 1000);
+  }, 250);
+
+  /* ---------- questions ---------- */
+  const saveQuestions = (list) => api("questions", { questions: list });
+  function newQ(type) {
+    editing = { index: -1, q: type === "number" ? { type, text: "", correct: 0, unit: "", seconds: 30, points: 1 } : { type, text: "", answers: ["", "", "", ""], correct: 0, seconds: null, points: 1 } };
+    renderEditor();
+  }
+  function editQ(i) {
+    editing = { index: i, q: JSON.parse(JSON.stringify(S.questions[i])) };
+    if (editing.q.type !== "number") while (editing.q.answers.length < 4) editing.q.answers.push("");
+    renderEditor();
+  }
+  function renderEditor() {
+    const box = $("editor");
+    if (!editing) return (box.innerHTML = "");
+    const q = editing.q;
+    let inner = `<label for="eText">Question</label><textarea id="eText">${esc(q.text)}</textarea>`;
+    if (q.type === "number") {
+      inner += `<div class="grid2"><div><label>Correct number</label><input id="eCorrect" type="number" value="${esc(q.correct)}"></div><div><label>Unit (optional)</label><input id="eUnit" value="${esc(q.unit || "")}" placeholder="e.g. gifts"></div></div>`;
+    } else {
+      inner += `<label>Answers <span class="muted" style="font-weight:500">(leave C and D empty for a 2- or 3-answer question) · tick the right one</span></label>` +
+        q.answers.map((a, i) => `<div class="ansrow"><b>${L[i]}</b><input id="eA${i}" value="${esc(a)}"><label><input type="radio" name="eRight" value="${i}" ${q.correct === i ? "checked" : ""}> Right</label></div>`).join("");
+    }
+    inner += `<div class="grid2"><div><label>Seconds <span class="muted" style="font-weight:500">(empty = ${S.hostSettings.seconds})</span></label><input id="eSecs" type="number" min="5" max="120" value="${q.seconds ?? ""}"></div><div><label>Points</label><input id="ePts" type="number" min="1" max="10" value="${q.points ?? 1}"></div></div>
+      <div class="row" style="margin-top:16px"><button class="green" onclick="saveEdit()">Save question</button><button class="plain" onclick="editing=null;renderEditor()">Cancel</button></div>`;
+    box.innerHTML = `<div class="editor">${inner}</div>`;
+    $("eText").focus();
+  }
+  function saveEdit() {
+    const q = editing.q;
+    q.text = $("eText").value.trim();
+    if (!q.text) return toast("Type the question first.", true);
+    q.seconds = $("eSecs").value ? Number($("eSecs").value) : null;
+    q.points = Number($("ePts").value) || 1;
+    if (q.type === "number") {
+      q.correct = Number($("eCorrect").value);
+      q.unit = $("eUnit").value.trim();
+    } else {
+      const answers = [0, 1, 2, 3].map((i) => $("eA" + i).value.trim());
+      const right = Number(document.querySelector("input[name=eRight]:checked")?.value ?? 0);
+      while (answers.length > 2 && !answers[answers.length - 1]) answers.pop();
+      if (answers.some((a) => !a)) return toast("Fill in the answers in order (A, B, then C, D).", true);
+      if (right >= answers.length) return toast("The right answer is empty.", true);
+      q.answers = answers;
+      q.correct = right;
+    }
+    const list = S.questions.slice();
+    if (editing.index < 0) list.push(q);
+    else list[editing.index] = q;
+    editing = null;
+    renderEditor();
+    saveQuestions(list).then(() => toast("Saved"));
+  }
+  function delQ(i) {
+    if (!confirm("Delete this question?")) return;
+    const list = S.questions.slice();
+    list.splice(i, 1);
+    saveQuestions(list);
+  }
+  function moveQ(i, d) {
+    const list = S.questions.slice(), j = i + d;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    saveQuestions(list);
+  }
+  function renderQuestions() {
+    const asked = new Set(S.quiz.asked);
+    $("qcount").textContent = `${S.questions.length} · ${S.questions.filter((q) => asked.has(q.id)).length} asked`;
+    H("qlist", S.questions.map((q, i) => `
+      <div class="qi ${asked.has(q.id) ? "asked" : ""} ${S.quiz.qIndex === i ? "current" : ""}">
+        <div class="num">${asked.has(q.id) ? "✓" : i + 1}</div>
+        <div style="min-width:0"><div class="txt" title="${esc(q.text)}">${esc(q.text)}</div>
+          <div class="meta">${q.type === "number" ? `Closest number · ${esc(q.correct)}` : `${L[q.correct]}: ${esc(q.answers[q.correct])}`}${q.points > 1 ? ` · ${q.points} points` : ""}</div></div>
+        <div class="row" style="flex-wrap:nowrap;gap:2px">
+          <button class="sm" onclick="askOne(${i})" title="Put this question on stream now">Show</button>
+          <button class="sm plain" onclick="editQ(${i})">Edit</button>
+          <button class="sm plain" onclick="moveQ(${i},-1)" title="Move up">↑</button>
+          <button class="sm plain" onclick="moveQ(${i},1)" title="Move down">↓</button>
+          <button class="sm plain" onclick="delQ(${i})" title="Delete">✕</button>
+        </div>
+      </div>`).join("") || `<p class="muted">No questions yet. Add one with the buttons above.</p>`);
+  }
+
+  /* ---------- leaderboard ---------- */
+  function renderScores() {
+    const st = V(), t = st.table, tt = st.teamTable;
+    $("players").textContent = st.players ? `${st.players} player${st.players === 1 ? "" : "s"}` : "";
+    $("pcount").textContent = t.length ? `${t.length} on the board` : "";
+    const names = new Map((S.cfg.teams.list || []).map((x) => [x.id, x]));
+    const swatch = (id) => (names.has(id) ? `<i class="sws1" style="background:${esc(names.get(id).color)}"></i>${esc(names.get(id).name)}` : "–");
+    const teams = tt && tt.some((x) => x.players || x.points) ? `<table style="margin-bottom:18px"><tr><th>#</th><th>Team</th><th>Points</th><th>People</th></tr>${tt.map((x) => `<tr class="${x.rank === 1 && x.points ? "top1" : ""}"><td>${x.rank}</td><td>${swatch(x.id)}</td><td class="pts">${x.points}</td><td>${x.players}</td></tr>`).join("")}</table>` : "";
+    if (!t.length) return H("scores", teams + `<p class="muted small">Scores appear here after the first answer is revealed.</p>`);
+    const medal = (r) => (r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r);
+    H("scores", teams + `<table><tr><th>#</th><th>Name</th>${tt ? "<th>Team</th>" : ""}<th>Points</th><th>Right</th><th></th></tr>` +
+      t.map((p, i) => `<tr class="${p.rank === 1 ? "top1" : ""}"><td>${medal(p.rank)}</td><td>${esc(p.name)}</td>${tt ? `<td class="small">${swatch(p.team)}</td>` : ""}<td class="pts">${p.points}</td><td>${p.correct}</td><td style="white-space:nowrap;text-align:right"><button class="sm plain" title="Take a point off" onclick="adjust(${i},-1)">−</button><button class="sm plain" title="Give a point" onclick="adjust(${i},1)">+</button></td></tr>`).join("") + `</table>`);
+  }
+  function adjust(i, delta) {
+    const p = (V().table || [])[i];
+    if (p) api("adjust", { id: p.id, delta });
+  }
+
+  /* ---------- connection status ---------- */
+  function renderTop() {
+    const c = S.chat;
+    const cls = c.state === "connected" ? "ok" : c.state === "waiting" || c.state === "connecting" ? "warn" : c.state === "error" ? "bad" : "";
+    $("chatPill").innerHTML = `<span class="dot ${cls}"></span><span>${c.state === "connected" ? `Chat<span class="long"> connected</span>${c.viewers ? ` · ${c.viewers} watching` : ""}` : c.state === "waiting" ? `Waiting<span class="long"> for you to go LIVE</span>` : c.state === "connecting" ? "Connecting…" : c.state === "error" ? "Chat problem" : `Chat<span class="long"> not connected</span>`}</span>`;
+    $("chatPill").title = c.state === "off" ? "Chat not connected" : c.message;
+    $("chatMsg").textContent = c.state === "off" ? "Type your username and press Connect. It connects by itself once you're LIVE." : c.message;
+    $("ovPill").innerHTML = `<span class="dot ${S.overlays.length ? "ok" : ""}"></span><span>${S.overlays.length ? `Overlay<span class="long"> in LIVE Studio</span>` : `Overlay<span class="long"> not added</span>`}</span>`;
+    $("ovPill").title = S.overlays.length ? "Overlay is in LIVE Studio" : "Overlay not added";
+    $("setupWarn").hidden = c.state !== "off" && c.state !== "error";
+    $("ovUrl").textContent = `${OV}/overlay`;
+    $("dataDir").textContent = `Questions and scores are saved in: ${S.dataDir}`;
+    if (!formDirty && !["INPUT", "SELECT"].includes(document.activeElement?.tagName)) {
+      for (const f of fields) $(f).value = S.hostSettings[f] ?? "";
+    }
+  }
+
+  /* ---------- layout editor (phone preview: 1080 × 1920 design pixels) ---------- */
+  const DESIGN = { board: { w: 430, h: 430 }, question: { w: 1008, h: 540 }, final: { w: 900, h: 1000 }, game: { w: 1008, h: 900 } };
+  const fromBottom = (k) => k === "question" || k === "game";
+  let layout = null, drag = null, sendT = null;
+  function boxRect(k, l) {
+    const h = DESIGN[k].h * (l.w / DESIGN[k].w);
+    return { x: l.x, y: fromBottom(k) ? 1920 - l.y - h : l.y, w: l.w, h };
+  }
+  function renderLayout() {
+    if (!layout) return;
+    const f = $("phone").clientWidth / 1080;
+    for (const el of document.querySelectorAll(".lbox")) {
+      const k = el.dataset.k, r = boxRect(k, layout[k]);
+      Object.assign(el.style, { left: r.x * f + "px", top: r.y * f + "px", width: r.w * f + "px", height: r.h * f + "px" });
+      el.classList.toggle("off", k === "final" ? !$("showFinal").checked : k === "question" ? S.game !== "quiz" : k === "game" && S.game === "quiz");
+    }
+  }
+  function sendLayout(immediate) {
+    clearTimeout(sendT);
+    const go = () => api("settings", { layout }).catch(() => {});
+    if (immediate) go();
+    else sendT = setTimeout(go, 70);
+  }
+  for (const el of document.querySelectorAll(".lbox")) {
+    el.addEventListener("pointerdown", (e) => {
+      const k = el.dataset.k;
+      drag = { k, resize: e.target.classList.contains("h"), sx: e.clientX, sy: e.clientY, start: { ...layout[k] } };
+      el.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!drag || drag.k !== el.dataset.k) return;
+      const f = $("phone").clientWidth / 1080;
+      const dx = (e.clientX - drag.sx) / f, dy = (e.clientY - drag.sy) / f, l = { ...drag.start };
+      if (drag.resize) l.w = Math.max(150, Math.min(1400, drag.start.w + dx));
+      else {
+        l.x = drag.start.x + dx;
+        l.y = fromBottom(drag.k) ? drag.start.y - dy : drag.start.y + dy;
+      }
+      const d = DESIGN[drag.k];
+      const h = d.h * (l.w / d.w);
+      l.x = Math.round(Math.max(-l.w / 2, Math.min(1080 - l.w / 2, l.x)));
+      l.y = Math.round(Math.max(0, Math.min(1920 - h / 2, l.y)));
+      l.w = Math.round(l.w);
+      layout = { ...layout, [drag.k]: l };
+      renderLayout();
+      sendLayout(false);
+    });
+    const end = () => {
+      if (!drag) return;
+      drag = null;
+      sendLayout(true);
+    };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  }
+  window.addEventListener("resize", renderLayout);
+
+  function render() {
+    if (!drag) {
+      layout = JSON.parse(JSON.stringify(S.hostSettings.layout));
+      renderLayout();
+    }
+    if (!$("widgetUrls").childElementCount)
+      $("widgetUrls").innerHTML = [["board", "🏆 Top 5"], ["question", "❓ The question or game (and How to play)"], ["final", "👑 Final results"]]
+        .map(([k, n]) => `<div class="small">${n}</div><div class="row"><span class="url">${OV}/overlay?widget=${k}</span><button class="sm" onclick="copyText('${OV}/overlay?widget=${k}')">Copy</button></div>`).join("");
+    renderLook();
+    renderUpdate();
+    renderSize();
+    renderTop();
+    GH.renderPicker();
+    if (S.game === "quiz") { renderNow(); renderQuestions(); }
+    else GH.renderNow();
+    renderScores();
+    GH.renderPanes();
+  }
+
+  let pressing = false, waiting = null;
+  let holdT;
+  addEventListener("pointerdown", (e) => {
+    if (!e.target.closest?.("button, a, label, .lbox")) return;
+    pressing = true;
+    clearTimeout(holdT);
+    holdT = setTimeout(released, 2000); // (in case letting go is never reported)
+  }, true);
+  const released = () => setTimeout(() => {
+    pressing = false;
+    if (waiting) { const e = waiting; waiting = null; es.onmessage(e); }
+  }, 30);
+  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, released, true);
+  const es = new EventSource("/events?role=host");
+  es.onmessage = (e) => {
+    const was = S?.version;
+    if (pressing) return (waiting = e); // never move a button between pressing it and letting go
+    S = JSON.parse(e.data);
+    if (was && was !== S.version) { reloading = true; return location.reload(); } // just updated
+    offset = S.now - Date.now();
+    render();
+  };
+  es.onerror = () => closed || S?.update.state === "restarting" || ($("chatPill").innerHTML = `<span class="dot bad"></span><span>LIVE Quiz isn't running — open the app again</span>`);
+</script>
+</body>
+</html>
